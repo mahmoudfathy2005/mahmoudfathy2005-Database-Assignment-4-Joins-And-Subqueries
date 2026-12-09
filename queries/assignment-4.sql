@@ -164,3 +164,106 @@ ORDER BY IP.HireDate ASC , Instructor ASC
 
 
 
+-- Task 11
+SELECT 
+    sp.StudentNumber AS StudentNo,
+    CONCAT(u.FirstName, N' ', u.LastName) AS Name,
+    c.Code AS Code,
+    c.Title AS Course,
+    s.SectionCode AS Section,
+    c.PassingScore AS PassMark,
+    e.FinalScore AS Score,
+    e.FinalScore - c.PassingScore AS Difference,
+    CASE 
+        WHEN e.FinalScore IS NULL THEN N'Pending'
+        WHEN e.FinalScore >= c.PassingScore THEN N'Passed'
+        ELSE N'Failed'
+    END AS Result
+FROM delivery.Enrollments AS e
+INNER JOIN [identity].StudentProfiles AS sp
+    ON sp.Id = e.StudentId
+INNER JOIN [identity].Users AS u
+    ON u.Id = sp.UserId
+INNER JOIN delivery.Sections AS s
+    ON s.Id = e.SectionId
+INNER JOIN academic.Courses AS c
+    ON c.Id = s.CourseId
+ORDER BY 
+    c.Title ASC,
+    e.FinalScore DESC;
+
+
+-- Task 12
+SELECT C.Title as Course ,
+	   S.SectionCode as Section,
+	   s.Capacity as Capacity,
+	   COUNT(*) as SeatsTaken ,
+	   s.Capacity - COUNT(*) SeatsLeft,
+	   CAST(COUNT(e.Id) * 100.0 / NULLIF(s.Capacity, 0) AS DECIMAL(10, 2)) AS OccupancyPct
+FROM delivery.Enrollments E
+INNER JOIN delivery.Sections S
+	ON S.Id =E.SectionId
+INNER JOIN academic.Courses C
+	ON C.Id = S.CourseId
+INNER JOIN ref.EnrollmentStatuses ES
+	ON E.EnrollmentStatusId = ES.Id
+WHERE C.IsActive = 1  AND ES.CountsTowardCapacity =1
+GROUP BY s.Id, S.SectionCode ,c.Title ,s.Capacity
+HAVING COUNT(*) >= 20
+ORDER BY OccupancyPct DESC , S.SectionCode ASC
+
+
+
+-- Task 13
+SELECT C.Code AS Code,
+	   C.Title as Course ,
+	   COUNT(e.Id) AS Graded ,
+	   CAST(MAX(e.FinalScore) AS DECIMAL(10, 2)) AS Highest,
+       CAST(MIN(e.FinalScore) AS DECIMAL(10, 2)) AS Lowest,
+       CAST(AVG(e.FinalScore) AS DECIMAL(10, 2)) AS Average,
+	   SUM(CASE WHEN E.FinalScore >= C.PassingScore THEN 1 ELSE 0 END ) AS Passed,
+	   SUM(CASE WHEN E.FinalScore < C.PassingScore THEN 1 ELSE 0 END ) AS Failed
+FROM delivery.Sections S
+INNER JOIN academic.Courses C
+	ON C.ID = S.CourseId
+INNER JOIN delivery.Enrollments E
+	ON S.Id = E.SectionId
+WHERE C.IsActive =1 AND  e.FinalScore IS NOT NULL
+GROUP BY C.Id ,C.Code ,C.Title,C.PassingScore 
+HAVING COUNT(E.ID) >= 10 AND AVG(E.FinalScore)>=85
+ORDER BY Average DESC , C.Code ASC
+
+
+
+
+-- Task 14
+SELECT DATEPART(YEAR,E.EnrolledAtUtc) AS Year,
+	   DATEPART(MONTH,E.EnrolledAtUtc) AS MonthNo,
+	   DATENAME(MONTH,E.EnrolledAtUtc) AS Month,
+	   COUNT(E.Id) as Enrollments,
+	   COUNT(DISTINCT E.StudentId) AS Students,
+	   COUNT(DISTINCT S.CourseId) AS Courses
+FROM [delivery].[Enrollments] E
+INNER JOIN delivery.Sections S
+	ON S.Id = E.SectionId
+where E.EnrolledAtUtc >= DATEFROMPARTS(YEAR(GETUTCDATE()),1,1) AND 
+	   E.EnrolledAtUtc < DATEFROMPARTS(YEAR(GETUTCDATE())+ 1 , 1 , 1)
+GROUP BY  DATEPART(YEAR,E.EnrolledAtUtc), DATEPART(MONTH,E.EnrolledAtUtc),DATENAME(MONTH,E.EnrolledAtUtc)
+HAVING COUNT(E.Id) >= 20
+ORDER BY Year asc ,MonthNo asc 
+
+
+
+
+-- Task 15
+
+SELECT C1.Code AS Code , C1.Title AS Title  , C1.Price AS Price 
+FROM academic.Courses C1
+WHERE C1.Price > ( SELECT AVG(Price )
+				  FROM academic.Courses
+				  where IsActive =1 )
+	  and c1.IsActive = 1			  
+ORDER BY C1.Price DESC  , C1.Code ASC
+
+
+				  
