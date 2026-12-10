@@ -266,4 +266,144 @@ WHERE C1.Price > ( SELECT AVG(Price )
 ORDER BY C1.Price DESC  , C1.Code ASC
 
 
-				  
+
+-- Task 16
+SELECT C1.Code AS Code,
+	   C1.Title as Course,
+	   c1.CreditHours as CreditHours,
+	   c1.Price as Price 
+FROM academic.Courses C1
+WHERE C1.CreditHours IN ( SELECT DISTINCT TOP(2)  C2.CreditHours
+							FROM academic.Courses C2 
+							WHERE C2.IsActive =1 
+							ORDER BY C2.CreditHours DESC)
+	  AND C1.IsActive = 1
+
+ORDER BY C1.CreditHours DESC , C1.Price DESC , C1.Code ASC 
+
+
+	
+-- Task 17
+SELECT 
+    c.Code AS Code,
+    c.Title AS Course,
+    c.CreditHours AS CreditHours,
+    c.Price AS Price
+FROM academic.Courses AS c
+WHERE c.IsActive = 1
+  AND c.Price = (
+      SELECT MAX(c2.Price)
+      FROM academic.Courses AS c2
+      WHERE c2.IsActive = 1
+        AND c2.Price < (
+            SELECT MAX(c3.Price)
+            FROM academic.Courses AS c3
+            WHERE c3.IsActive = 1
+        )
+  )
+ORDER BY 
+    c.CreditHours DESC,
+    c.Title ASC,
+    c.Code ASC;
+
+
+
+	-- Task 18
+select  D.Name AS Department, 
+	   C1.Code as Code  ,
+	   C1.Title as Course ,
+	   C1.Price as Price
+from academic.Courses c1 
+INNER JOIN academic.Departments D
+	ON C1.DepartmentId = D.Id
+where c1.IsActive  =1  AND C1.Price = ( SELECT MAX( C2.Price )
+										FROM academic.Courses C2 
+										WHERE C2.IsActive =1 AND C2.DepartmentId = C1.DepartmentId)
+ORDER BY D.Name ASC ,C1.Title ASC , C1.Code ASC
+
+
+
+
+-- Task 19
+SELECT 
+    d.Name AS Department,
+    COUNT(ca.CourseId) AS GradedCourses,
+    CAST(AVG(ca.CourseAvg) AS DECIMAL(10, 2)) AS DepartmentAverage
+FROM academic.Departments AS d
+INNER JOIN (
+    SELECT 
+        c.Id AS CourseId,
+        c.DepartmentId AS DepartmentId,
+        AVG(e.FinalScore) AS CourseAvg
+    FROM academic.Courses AS c
+    INNER JOIN delivery.Sections AS s
+        ON s.CourseId = c.Id
+    INNER JOIN delivery.Enrollments AS e
+        ON e.SectionId = s.Id
+    WHERE e.FinalScore IS NOT NULL
+    GROUP BY 
+        c.Id,
+        c.DepartmentId
+) AS ca
+    ON ca.DepartmentId = d.Id
+GROUP BY 
+    d.Id,
+    d.Name
+ORDER BY 
+    DepartmentAverage DESC,
+    d.Name ASC;
+
+
+
+
+
+
+
+-- Task 20
+
+
+-- 20.1
+-- Rows returned by A but not B
+SELECT DISTINCT s.Id, s.StudentNumber
+FROM [identity].StudentProfiles AS s
+INNER JOIN delivery.Enrollments AS e
+    ON e.StudentId = s.Id
+
+EXCEPT
+
+SELECT s.Id, s.StudentNumber
+FROM [identity].StudentProfiles AS s
+WHERE EXISTS
+(
+    SELECT 1
+    FROM delivery.Enrollments AS e
+    WHERE e.StudentId = s.Id
+)
+
+--A
+SET STATISTICS IO ON
+SET STATISTICS TIME ON
+
+SELECT DISTINCT s.Id, s.StudentNumber
+FROM [identity].StudentProfiles AS s
+INNER JOIN delivery.Enrollments AS e
+    ON e.StudentId = s.Id
+
+SET STATISTICS IO off
+SET STATISTICS TIME off
+
+	-- B
+SET STATISTICS IO ON
+SET STATISTICS TIME ON
+
+SELECT s.Id, s.StudentNumber
+FROM [identity].StudentProfiles AS s
+WHERE EXISTS
+(
+    SELECT 1
+    FROM delivery.Enrollments AS e
+    WHERE e.StudentId = s.Id
+)
+
+SET STATISTICS IO off
+SET STATISTICS TIME off
